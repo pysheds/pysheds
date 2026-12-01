@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pyproj
 import pytest
+from pysheds import projection
 from pysheds.grid import Grid
 from pysheds.view import ViewFinder
 
@@ -502,6 +503,78 @@ def test_to_crs(d):
     fdir = d.fdir
     dem_p = dem.to_crs(new_crs)
     fdir_p = fdir.to_crs(new_crs)
+
+    assert dem_p.crs == new_crs.crs
+    assert fdir_p.crs == new_crs.crs
+    assert dem_p.shape == dem.shape
+
+    # Projected bbox should match the source corners projected independently,
+    # to within the boundary sampling error (about one projected cell).
+    to_albers = pyproj.Transformer.from_crs(dem.crs, new_crs.crs, always_xy=True)
+    xmin, ymin, xmax, ymax = dem.bbox
+    xs, ys = to_albers.transform([xmin, xmin, xmax, xmax], [ymin, ymax, ymin, ymax])
+    expected_bbox = (min(xs), min(ys), max(xs), max(ys))
+    cell_size = abs(dem_p.affine.a)
+    np.testing.assert_allclose(dem_p.bbox, expected_bbox, atol=2 * cell_size)
+
+
+def test_transform_proj_and_crs_inputs_agree():
+    x = np.array([-97.4, -97.2])
+    y = np.array([32.6, 32.8])
+    src_crs = pyproj.CRS("EPSG:4326")
+    dst_crs = pyproj.CRS("EPSG:3083")
+    transformer = pyproj.Transformer.from_crs(src_crs, dst_crs, always_xy=True)
+    expected = transformer.transform(x, y)
+
+    from_crs = projection.transform(src_crs, dst_crs, x, y, errcheck=True)
+    from_proj = projection.transform(
+        pyproj.Proj("epsg:4326"), pyproj.Proj("epsg:3083"), x, y, errcheck=True
+    )
+    np.testing.assert_allclose(from_crs, expected)
+    np.testing.assert_allclose(from_proj, expected)
+
+
+def test_transform_distinct_crs_pairs_and_axis_order():
+    # Repeated calls with different (src, dst, always_xy) must not reuse
+    # each other's transformer.
+    lon = np.array([-97.4, -97.2])
+    lat = np.array([32.6, 32.8])
+    geographic = pyproj.CRS("EPSG:4326")
+    albers = pyproj.CRS("EPSG:3083")
+
+    forward = pyproj.Transformer.from_crs(geographic, albers, always_xy=True)
+    ax, ay = forward.transform(lon, lat)
+    np.testing.assert_allclose(
+        projection.transform(geographic, albers, lon, lat), (ax, ay)
+    )
+
+    # Same source, different destination
+    utm = pyproj.CRS("EPSG:32614")
+    to_utm = pyproj.Transformer.from_crs(geographic, utm, always_xy=True)
+    ux, uy = to_utm.transform(lon, lat)
+    np.testing.assert_allclose(
+        projection.transform(geographic, utm, lon, lat), (ux, uy)
+    )
+
+    # Different source, same destination
+    utm_to_albers = pyproj.Transformer.from_crs(utm, albers, always_xy=True)
+    np.testing.assert_allclose(
+        projection.transform(utm, albers, ux, uy),
+        utm_to_albers.transform(ux, uy),
+    )
+
+    inverse = pyproj.Transformer.from_crs(albers, geographic, always_xy=True)
+    np.testing.assert_allclose(
+        projection.transform(albers, geographic, ax, ay),
+        inverse.transform(ax, ay),
+    )
+
+    # EPSG:4326 authority axis order is (lat, lon)
+    authority = pyproj.Transformer.from_crs(geographic, albers, always_xy=False)
+    np.testing.assert_allclose(
+        projection.transform(geographic, albers, lat, lon, always_xy=False),
+        authority.transform(lat, lon),
+    )
 
 
 def test_snap_to(d, grid):
