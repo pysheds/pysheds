@@ -45,7 +45,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "flake8"]
+dev = ["pytest>=9.2", "pytest-cov", "flake8"]
 recipes = ["geopandas", "ipython", "matplotlib", "seaborn"]
 
 [project.urls]
