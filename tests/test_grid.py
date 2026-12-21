@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pyproj
 import pytest
+from affine import Affine
 from pysheds import projection
 from pysheds.grid import Grid
 from pysheds.view import ViewFinder
@@ -368,6 +369,18 @@ def test_to_ascii(d, grid, tmp_path):
     grid.to_ascii(fdir, tmp_path / "test_dir.asc", dtype=np.uint8)
     fdir_out = grid.read_ascii(tmp_path / "test_dir.asc", dtype=np.uint8)
     assert (fdir_out == grid.view(fdir)).all()
+
+
+def test_read_ascii_center(grid, tmp_path):
+    path = tmp_path / "center.asc"
+    path.write_text(
+        "ncols 2\nnrows 2\nxllcenter 11\nyllcenter 21\ncellsize 2\n"
+        "NODATA_value -9999\n1 2\n3 4\n"
+    )
+    corner = grid.read_ascii(path)
+    assert corner.affine == Affine(2, 0, 11, 0, -2, 25)
+    center = grid.read_ascii(path, xll="center", yll="center")
+    assert center.affine == Affine(2, 0, 10, 0, -2, 24)
 
 
 def test_read_raster(paths, grid):
