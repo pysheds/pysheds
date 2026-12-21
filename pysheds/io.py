@@ -41,12 +41,18 @@ def read_ascii(data, skiprows=6, mask=None, crs=projection.init(),
     out : Raster
           Raster object containing loaded data.
     """
+    x_center, y_center = (xll == 'center'), (yll == 'center')
     with open(data) as header:
         ncols = int(header.readline().split()[1])
         nrows = int(header.readline().split()[1])
         xll = ast.literal_eval(header.readline().split()[1])
         yll = ast.literal_eval(header.readline().split()[1])
         cellsize = ast.literal_eval(header.readline().split()[1])
+        # Shift a cell-center origin to the lower-left corner
+        if x_center:
+            xll -= cellsize / 2
+        if y_center:
+            yll -= cellsize / 2
         nodata = ast.literal_eval(header.readline().split()[1])
         shape = (nrows, ncols)
     # Extract dtype from kwargs. Default to float so scientific notation parses safely.
