@@ -1381,49 +1381,56 @@ def _assign_hand_heights_numba(hand_idx, dem, nodata_out=np.nan):
 
 # Functions for 'streamorder'
 
-@njit(void(int64, int64, int64[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:], uint8[:]),
+@njit(void(int64, int64, uint8[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:]),
       cache=True)
-def _d8_streamorder_recursion(startnode, endnode, min_order, max_order,
-                              order, fdir, indegree, orig_indegree):
-    min_order.flat[endnode] = min(min_order.flat[endnode], order.flat[startnode])
-    max_order.flat[endnode] = max(max_order.flat[endnode], order.flat[startnode])
+def _d8_streamorder_recursion(startnode, endnode, max_order_count, max_order,
+                              order, fdir, indegree):
+    upstream_order = order.flat[startnode]
+    if upstream_order > max_order.flat[endnode]:
+        max_order.flat[endnode] = upstream_order
+        max_order_count.flat[endnode] = 1
+    elif upstream_order == max_order.flat[endnode]:
+        max_order_count.flat[endnode] += 1
     indegree.flat[endnode] -= 1
     if indegree.flat[endnode] == 0:
-        if (min_order.flat[endnode] == max_order.flat[endnode]) and (orig_indegree.flat[endnode] > 1):
+        if max_order_count.flat[endnode] >= 2:
             order.flat[endnode] = max_order.flat[endnode] + 1
         else:
             order.flat[endnode] = max_order.flat[endnode]
         new_startnode = endnode
         new_endnode = fdir.flat[new_startnode]
-        _d8_streamorder_recursion(new_startnode, new_endnode, min_order,
-                                  max_order, order, fdir, indegree, orig_indegree)
+        _d8_streamorder_recursion(new_startnode, new_endnode, max_order_count,
+                                  max_order, order, fdir, indegree)
 
-@njit(int64[:,:](int64[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:], uint8[:], int64[:]),
+@njit(int64[:,:](uint8[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:], int64[:]),
       cache=True)
-def _d8_streamorder_recur_numba(min_order, max_order, order, fdir,
-                                indegree, orig_indegree, startnodes):
+def _d8_streamorder_recur_numba(max_order_count, max_order, order, fdir,
+                                indegree, startnodes):
     n = startnodes.size
     for k in range(n):
         startnode = startnodes.flat[k]
         endnode = fdir.flat[startnode]
-        _d8_streamorder_recursion(startnode, endnode, min_order, max_order, order,
-                                 fdir, indegree, orig_indegree)
+        _d8_streamorder_recursion(startnode, endnode, max_order_count, max_order,
+                                  order, fdir, indegree)
     return order
 
-@njit(int64[:,:](int64[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:], uint8[:], int64[:]),
+@njit(int64[:,:](uint8[:,:], int64[:,:], int64[:,:], int64[:,:], uint8[:], int64[:]),
       cache=True)
-def _d8_streamorder_iter_numba(min_order, max_order, order, fdir,
-                               indegree, orig_indegree, startnodes):
+def _d8_streamorder_iter_numba(max_order_count, max_order, order, fdir,
+                               indegree, startnodes):
     n = startnodes.size
     for k in range(n):
         startnode = startnodes.flat[k]
         endnode = fdir.flat[startnode]
         while (indegree.flat[startnode] == 0):
-            min_order.flat[endnode] = min(min_order.flat[endnode], order.flat[startnode])
-            max_order.flat[endnode] = max(max_order.flat[endnode], order.flat[startnode])
+            upstream_order = order.flat[startnode]
+            if upstream_order > max_order.flat[endnode]:
+                max_order.flat[endnode] = upstream_order
+                max_order_count.flat[endnode] = 1
+            elif upstream_order == max_order.flat[endnode]:
+                max_order_count.flat[endnode] += 1
             indegree.flat[endnode] -= 1
-            if ((min_order.flat[endnode] == max_order.flat[endnode]) and
-                (orig_indegree.flat[endnode] > 1)):
+            if max_order_count.flat[endnode] >= 2:
                 order.flat[endnode] = max_order.flat[endnode] + 1
             else:
                 order.flat[endnode] = max_order.flat[endnode]

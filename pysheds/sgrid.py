@@ -1584,17 +1584,16 @@ class sGrid():
         startnodes = np.arange(fdir.size, dtype=np.int64)
         endnodes = _self._flatten_fdir_numba(masked_fdir, dirmap).reshape(fdir.shape)
         indegree = np.bincount(endnodes.ravel(), minlength=fdir.size).astype(np.uint8)
-        orig_indegree = np.copy(indegree)
         startnodes = startnodes[(indegree == 0)]
-        min_order = np.full(fdir.shape, np.iinfo(np.int64).max, dtype=np.int64)
+        max_order_count = np.zeros(fdir.shape, dtype=np.uint8)
         max_order = np.ones(fdir.shape, dtype=np.int64)
         order = np.where(mask, 1, 0).astype(np.int64).reshape(fdir.shape)
         if algorithm.lower() == 'iterative':
-            order = _self._d8_streamorder_iter_numba(min_order, max_order, order, endnodes,
-                                                     indegree, orig_indegree, startnodes)
+            order = _self._d8_streamorder_iter_numba(max_order_count, max_order, order,
+                                                    endnodes, indegree, startnodes)
         elif algorithm.lower() == 'recursive':
-            order = _self._d8_streamorder_recur_numba(min_order, max_order, order, endnodes,
-                                                      indegree, orig_indegree, startnodes)
+            order = _self._d8_streamorder_recur_numba(max_order_count, max_order, order,
+                                                    endnodes, indegree, startnodes)
         else:
             raise ValueError('Algorithm must be `iterative` or `recursive`.')
         order = self._output_handler(data=order, viewfinder=fdir.viewfinder,

@@ -13,6 +13,10 @@
 - `pysheds` now records changes, deprecations, and other pertinant information using the [Keep A Changelog](https://keepachangelog.com/en/1.1.0/) approach.
 - Pull Requestss for `pysheds` are now tested across all supported Python versions on GitHub Workflows CI. 
 
+### Fixed
+
+- Compute the correct Strahler stream order when the highest-order tributaries meet alongside lower-order tributaries.
+
 ### Removed
 
 - Python versions below 3.10 are no longer supported.

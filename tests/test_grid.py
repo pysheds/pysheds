@@ -5,7 +5,7 @@ import pyproj
 import pytest
 from pysheds import projection
 from pysheds.grid import Grid
-from pysheds.view import ViewFinder
+from pysheds.view import Raster, ViewFinder
 
 
 # Initialize parameters
@@ -312,6 +312,29 @@ def test_stream_order(d, grid):
     acc = d.acc
     order = grid.stream_order(fdir, acc > 100)
     order = grid.stream_order(fdir, acc > 100, algorithm="recursive")
+
+
+@pytest.mark.parametrize("algorithm", ["iterative", "recursive"])
+def test_stream_order_mixed_confluence(algorithm):
+    directions = np.zeros((7, 7), dtype=np.int64)
+    # Two pairs of headwaters form tributaries of order two.
+    directions[3, 1] = 2  # SE to (4, 2)
+    directions[5, 1] = 128  # NE to (4, 2)
+    directions[2, 3] = 2  # SE to (3, 4)
+    directions[2, 5] = 8  # SW to (3, 4)
+    # Both tributaries and a headwater of order one meet at (4, 3).
+    directions[4, 2] = 1
+    directions[3, 4] = 8
+    directions[4, 4] = 16
+    directions[4:6, 3] = 4
+    view = ViewFinder(shape=directions.shape, nodata=0)
+    fdir = Raster(directions, view)
+    mask = Raster(directions != 0, view)
+
+    order = Grid(view).stream_order(fdir, mask, algorithm=algorithm)
+
+    np.testing.assert_array_equal(order[[4, 3, 4], [2, 4, 4]], [2, 2, 1])
+    np.testing.assert_array_equal(order[4:6, 3], [3, 3])
 
 
 def test_distance_to_ridge(d, grid):
