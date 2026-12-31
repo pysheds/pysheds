@@ -543,6 +543,16 @@ class sGrid():
             affine = self.affine
         return View.nearest_cell(x, y, affine=affine, snap=snap)
 
+    def _pour_point_cell(self, x, y, fdir, snap):
+        col, row = self.nearest_cell(x, y, fdir.affine, snap)
+        rows, cols = fdir.shape[-2:]
+        # The bounding box of a rotated grid also covers points outside the grid
+        if not (-1 <= col <= cols and -1 <= row <= rows):
+            raise ValueError('Pour point ({}, {}) is outside the grid.'.format(x, y))
+        # A point on or near the edge of the grid can snap to the corner past
+        # the last cell, so keep the index inside the grid
+        return min(max(col, 0), cols - 1), min(max(row, 0), rows - 1)
+
     def clip_to(self, data, pad=(0,0,0,0)):
         """
         Clip grid to bbox representing the smallest area that contains all
@@ -759,7 +769,7 @@ class sGrid():
         # If xytype is 'coordinate', delineate catchment based on cell nearest
         # to given geographic coordinate
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         # Delineate the catchment
         if algorithm.lower() == 'iterative':
             catch = _self._d8_catchment_iter_numba(fdir, (y, x), dirmap)
@@ -785,7 +795,7 @@ class sGrid():
         left_1, right_1, top_1, bottom_1 = self._pop_rim(fdir_1, nodata=0)
         # Valid if the dataset is a view.
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         # Delineate the catchment
         if algorithm.lower() == 'iterative':
             catch = _self._dinf_catchment_iter_numba(fdir_0, fdir_1, (y, x), dirmap)
@@ -808,7 +818,7 @@ class sGrid():
         # If xytype is 'coordinate', delineate catchment based on cell nearest
         # to given geographic coordinate
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         # Delineate the catchment
         if algorithm.lower() == 'iterative':
             catch = _self._mfd_catchment_iter_numba(fdir, (y, x))
@@ -1161,7 +1171,7 @@ class sGrid():
         fdir[nodata_cells] = 0
         fdir[invalid_cells] = 0
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         # TODO: Should this be ones for all cells?
         if weights is None:
             weights = (~nodata_cells).reshape(fdir.shape).astype(np.float64)
@@ -1183,7 +1193,7 @@ class sGrid():
         # Split d-infinity grid
         fdir_0, fdir_1, prop_0, prop_1 = _self._angle_to_d8_numba(fdir, dirmap, nodata_cells)
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         if weights is not None:
             weights_0 = weights
             weights_1 = weights
@@ -1218,7 +1228,7 @@ class sGrid():
         # If xytype is 'coordinate', delineate catchment based on cell nearest
         # to given geographic coordinate
         if xytype in {'label', 'coordinate'}:
-            x, y = self.nearest_cell(x, y, fdir.affine, snap)
+            x, y = self._pour_point_cell(x, y, fdir, snap)
         # Compute flow distances
         if method.lower() == 'shortest':
             if algorithm.lower() == 'iterative':

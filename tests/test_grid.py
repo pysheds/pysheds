@@ -3,8 +3,10 @@ import math
 import numpy as np
 import pyproj
 import pytest
+from affine import Affine
 from pysheds import projection
 from pysheds.grid import Grid
+from pysheds.sview import Raster
 from pysheds.view import ViewFinder
 
 
@@ -21,6 +23,45 @@ def test_constructors(paths, grid, fdir):
     new_fdir = grid.read_ascii(paths["dir_path"], dtype=np.uint8, crs=crs)
     assert (fdir == new_fdir).all()
     Grid(viewfinder=fdir.viewfinder)
+
+
+@pytest.mark.parametrize("routing", ["d8", "dinf", "mfd"])
+@pytest.mark.parametrize(
+    "point, cell, snap",
+    [
+        ((4.7, 2.5), (4, 2), "corner"),
+        ((5.0, 2.5), (4, 2), "corner"),
+        ((2.5, 0.3), (2, 4), "corner"),
+        ((5.0, 0.0), (4, 4), "corner"),
+        ((5.0, 0.0), (4, 4), "center"),
+    ],
+)
+def test_pour_point_on_grid_edge(routing, point, cell, snap):
+    # 5 x 5 grid covering (0, 0) to (5, 5), sloping down towards the east
+    viewfinder = ViewFinder(
+        affine=Affine(1, 0, 0, 0, -1, 5), shape=(5, 5), nodata=np.float64(-9999)
+    )
+    grid = Grid(viewfinder=viewfinder)
+    dem = Raster(np.tile(np.arange(5, 0, -1.0), (5, 1)), viewfinder=viewfinder)
+    fdir = grid.flowdir(dem, routing=routing)
+    for method in (grid.catchment, grid.distance_to_outlet):
+        result = method(*point, fdir.copy(), routing=routing, snap=snap,
+                        xytype="coordinate")
+        expected = method(*cell, fdir.copy(), routing=routing, xytype="index")
+        np.testing.assert_array_equal(result, expected)
+
+
+def test_pour_point_outside_rotated_grid():
+    viewfinder = ViewFinder(
+        affine=Affine.rotation(45), shape=(5, 5), nodata=np.uint8(0)
+    )
+    grid = Grid(viewfinder=viewfinder)
+    fdir = Raster(np.ones((5, 5), dtype=np.uint8), viewfinder=viewfinder)
+    # Inside the bounding box, but several cells away from the grid
+    x, y = fdir.bbox[0] + 0.1, fdir.bbox[1] + 0.1
+    for method in (grid.catchment, grid.distance_to_outlet):
+        with pytest.raises(ValueError, match="outside the grid"):
+            method(x, y, fdir, xytype="coordinate")
 
 
 def test_dtype(fdir):
