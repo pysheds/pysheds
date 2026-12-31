@@ -13,6 +13,10 @@
 - `pysheds` now records changes, deprecations, and other pertinant information using the [Keep A Changelog](https://keepachangelog.com/en/1.1.0/) approach.
 - Pull Requestss for `pysheds` are now tested across all supported Python versions on GitHub Workflows CI. 
 
+### Fixed
+
+- `Grid.catchment` and `Grid.distance_to_outlet` no longer place the pour cell outside the grid when a pour point given in coordinates is on or near its right or bottom edge. Before, this could return the result for a different cell without any error, or crash the interpreter. Points that are inside the bounding box of a rotated grid but outside the grid itself now raise a `ValueError`.
+
 ### Removed
 
 - Python versions below 3.10 are no longer supported.
