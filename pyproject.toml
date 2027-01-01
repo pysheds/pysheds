@@ -35,7 +35,7 @@ dependencies = [
     "affine",
     "geojson",
     "looseversion",
-    "numba>=0.60",
+    "numba>=0.68.1",
     "numpy>=2",
     "pandas>=2.1",
     "pyproj>=3.6",
