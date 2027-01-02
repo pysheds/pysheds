@@ -49,6 +49,35 @@ def test_catchment(d, grid, fdir):
     assert np.count_nonzero(catch_ix) == cells_in_catch
 
 
+@pytest.mark.parametrize("routing", ["d8", "dinf", "mfd"])
+def test_catchment_pour_value(routing):
+    from affine import Affine
+    from pysheds.view import Raster
+
+    # Small DEM that drains towards the bottom centre of the grid
+    rows, cols = np.mgrid[0:7, 0:7]
+    elev = (6 - rows) * 10.0 + np.abs(cols - 3) + 1.0
+    viewfinder = ViewFinder(Affine(1.0, 0.0, 0.0, 0.0, -1.0, 7.0), elev.shape,
+                            nodata=-9999.0)
+    dem = Raster(elev, viewfinder=viewfinder)
+    grid = Grid(viewfinder=dem.viewfinder)
+    fdir = grid.flowdir(dem, dirmap=dirmap, routing=routing)
+    col, row = 3, 5
+    catch = grid.catchment(col, row, fdir, dirmap=dirmap, xytype="index",
+                           routing=routing)
+    assert catch.dtype == np.bool_
+    assert np.count_nonzero(catch) > 1
+    others = np.ones(catch.shape, dtype=np.bool_)
+    others[row, col] = False
+    for pour_value in (2, -1, 300):
+        catch_pv = grid.catchment(col, row, fdir, dirmap=dirmap,
+                                  xytype="index", routing=routing,
+                                  pour_value=pour_value)
+        assert catch_pv.dtype == np.min_scalar_type(pour_value)
+        assert catch_pv[row, col] == pour_value
+        assert (catch_pv[others] == catch[others]).all()
+
+
 def test_clip(d, grid, dem):
     catch_shape = (159, 169)
 

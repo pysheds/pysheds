@@ -768,6 +768,8 @@ class sGrid():
         else:
             raise ValueError('Algorithm must be `iterative` or `recursive`.')
         if pour_value is not None:
+            # Use the smallest dtype that can hold the pour value
+            catch = catch.astype(np.min_scalar_type(pour_value))
             catch[y, x] = pour_value
         catch = self._output_handler(data=catch, viewfinder=fdir.viewfinder,
                                      metadata=fdir.metadata, nodata=nodata_out)
@@ -795,6 +797,8 @@ class sGrid():
             raise ValueError('Algorithm must be `iterative` or `recursive`.')
         # if pour point needs to be a special value, set it
         if pour_value is not None:
+            # Use the smallest dtype that can hold the pour value
+            catch = catch.astype(np.min_scalar_type(pour_value))
             catch[y, x] = pour_value
         catch = self._output_handler(data=catch, viewfinder=fdir.viewfinder,
                                      metadata=fdir.metadata, nodata=nodata_out)
@@ -817,6 +821,8 @@ class sGrid():
         else:
             raise ValueError('Algorithm must be `iterative` or `recursive`.')
         if pour_value is not None:
+            # Use the smallest dtype that can hold the pour value
+            catch = catch.astype(np.min_scalar_type(pour_value))
             catch[y, x] = pour_value
         # Create new mask because dimension reduced
         new_mask = fdir.mask[0]
