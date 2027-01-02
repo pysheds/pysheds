@@ -5,7 +5,7 @@ import pyproj
 import pytest
 from pysheds import projection
 from pysheds.grid import Grid
-from pysheds.view import ViewFinder
+from pysheds.view import Raster, ViewFinder
 
 
 # Initialize parameters
@@ -675,3 +675,44 @@ def test_viewfinder_bbox(affine_args, shape, expected):
 
     viewfinder = ViewFinder(Affine(*affine_args), shape)
     assert viewfinder.bbox == pytest.approx(expected, abs=1e-10)
+
+
+def test_raster_nodata_validation(tmp_path):
+    import rasterio as rio
+    from rasterio.transform import from_origin
+
+    data = np.ones((2, 2), dtype=np.float32)
+    # Default integer nodata remains valid for floating-point rasters.
+    assert Raster(data).nodata == 0
+    # NaN nodata is valid for floating-point dtypes even when passed as float64.
+    raster = Raster(data, viewfinder=ViewFinder(shape=data.shape, nodata=np.nan))
+    assert np.isnan(raster.nodata)
+    # NaN nodata is rejected for integer dtypes.
+    with pytest.raises(TypeError):
+        Raster(
+            np.ones((2, 2), dtype=np.int16),
+            viewfinder=ViewFinder(shape=(2, 2), nodata=np.nan),
+        )
+    # Values that do not fit the dtype are still rejected.
+    with pytest.raises(TypeError):
+        Raster(
+            np.ones((2, 2), dtype=np.uint8),
+            viewfinder=ViewFinder(shape=(2, 2), nodata=-1),
+        )
+    # Reading a float32 raster with NaN nodata through rasterio.
+    dem_path = tmp_path / "nan_nodata.tif"
+    with rio.open(
+        dem_path,
+        "w",
+        driver="GTiff",
+        height=2,
+        width=2,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(0, 2, 1, 1),
+        nodata=np.nan,
+    ) as dst:
+        dst.write(data, 1)
+    loaded = Grid.from_raster(str(dem_path)).read_raster(str(dem_path))
+    assert np.isnan(loaded.nodata)

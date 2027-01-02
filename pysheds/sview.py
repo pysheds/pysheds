@@ -119,9 +119,15 @@ class Raster(np.ndarray):
     def _validate_nodata(nodata, dtype):
         "Checks the NoData value is preserved when cast to the raster dtype"
         nodata = np.array(nodata)
-        casted = nodata.astype(dtype, casting='unsafe')
         try:
-            assert (nodata == casted) or np.can_cast(nodata, dtype, casting='safe')
+            # NaN never compares equal to its cast, so handle it explicitly.
+            # NEP 50 also makes np.can_cast reject Python scalar types, and a
+            # NaN sentinel is valid only for floating (or complex) dtypes.
+            if np.issubdtype(nodata.dtype, np.inexact) and np.isnan(nodata).any():
+                assert nodata.dtype.kind == np.dtype(dtype).kind
+            else:
+                casted = nodata.astype(dtype, casting='unsafe')
+                assert (nodata == casted) or np.can_cast(nodata, dtype, casting='safe')
         except:
             raise TypeError('`nodata` value not representable in dtype of array.')
 

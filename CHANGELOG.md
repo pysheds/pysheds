@@ -17,6 +17,10 @@
 
 - Python versions below 3.10 are no longer supported.
 
+### Fixed
+
+- Accept `NaN` nodata values for floating-point rasters when the nodata value is supplied as a wider floating type (for example, `float64` nodata on a `float32` raster).
+
 ### Security
 
 - GitHub Actions and Python dependencies found running in CI workflows are now pinned to commit hashes, rather than mutable tags.
